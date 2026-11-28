@@ -1,4 +1,4 @@
-/* Variante 3D — app (parte 1 de 6: util, dados, calculos) */
+/* Variante 3D — parte 1: utilitarios, dados, calculos financeiros */
 var KEY = "variante3d.v2";
 var $ = function(s){ return document.querySelector(s); };
 var uid = function(){ return Math.random().toString(36).slice(2,9); };
@@ -8,18 +8,15 @@ var todayISO = function(){ return new Date().toISOString().slice(0,10); };
 function shift(n){ var t=new Date(); t.setDate(t.getDate()-n); return t.toISOString().slice(0,10); }
 function dbr(d){ if(!d) return ""; var p=d.split("-"); return p[2]+"/"+p[1]; }
 function monthOf(d){ return String(d||"").slice(0,7); }
-
 var STATUS = ["Pedido feito","Pago sinal","Pago completo","Produzido","Enviado"];
 function statusTone(s){
   return {"Pedido feito":"dim","Pago sinal":"wa","Pago completo":"cy","Produzido":"vi","Enviado":"ok"}[s] || "dim";
 }
-
 function seed(){
   return { clients:[], items:[], moves:[], fin:[], lojas:[], remessas:[], cfg:{},
     perfis:[{id:"p1",nome:"Mayara",inicial:"M",papel:"Dona",cor:"a"},
             {id:"p2",nome:"Marido",inicial:"J",papel:"Sócio",cor:"b"}], autorAtual:null };
 }
-
 var db;
 try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(e){ db = null; }
 if(!db || !db.clients) db = seed();
@@ -30,7 +27,6 @@ if(!db.cfg) db.cfg = {};
 if(!db.perfis) db.perfis = [];
 if(db.autorAtual === undefined) db.autorAtual = null;
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e){} }
-
 function clientById(id){ for(var i=0;i<db.clients.length;i++) if(db.clients[i].id===id) return db.clients[i]; return null; }
 function itemById(id){ for(var i=0;i<db.items.length;i++) if(db.items[i].id===id) return db.items[i]; return null; }
 function moveTotal(m){ return (Number(m.qtd)||0)*(Number(m.valor)||0) + (Number(m.frete)||0); }
@@ -67,10 +63,8 @@ function comprimeFoto(file, cb){
   };
   reader.readAsDataURL(file);
 }
-
 var CAT_DESP = ["Assinaturas","Filamento","Insumos e peças","Energia","Internet","Manutenção","Ferramentas","Kit de entrega","Embalagem","Marketing","Taxas e frete","Outros"];
 var CAT_REC  = ["Venda de peça","Serviço","Frete recebido","Venda consignada","Outros"];
-
 function mesAtual(){ return monthOf(todayISO()); }
 function mesLabel(m){
   var p = m.split("-");
@@ -102,8 +96,6 @@ function aReceber(m){
   if(m.status==="Pago sinal") return t * 0.5;
   return t;
 }
-
-/* kit de entrega */
 function kitCfg(){
   var k = (db.cfg||{}).kit || {};
   return {
@@ -130,49 +122,4 @@ function kitDetalhe(){
 }
 function entregasDoMes(mes){
   return db.moves.filter(function(m){ return m.tipo==="atendimento" && monthOf(m.data)===mes; }).length;
-}
-
-function lancamentos(mes){
-  var out = [];
-  db.moves.forEach(function(m){
-    if(monthOf(m.data) !== mes) return;
-    if(m.tipo==="atendimento"){
-      var r = recebida(m);
-      if(r > 0) out.push({data:m.data, tipo:"receita", valor:r, cat:"Venda de peça",
-        desc:(clientById(m.clienteId)||{}).nome || "Sem cliente", auto:true});
-    } else if(m.tipo==="saida"){
-      out.push({data:m.data, tipo:"receita", valor:moveTotal(m), cat:"Venda de balcão",
-        desc:(itemById(m.itemId)||{}).nome || "—", auto:true});
-    } else if(m.tipo==="entrada"){
-      out.push({data:m.data, tipo:"despesa", valor:moveTotal(m), cat:"Insumos e peças",
-        desc:"Compra: " + ((itemById(m.itemId)||{}).nome || "—"), auto:true});
-    }
-  });
-  db.remessas.forEach(function(r){
-    (r.acertos||[]).forEach(function(a){
-      if(monthOf(a.data) !== mes) return;
-      var loja = lojaById(r.lojaId);
-      out.push({data:a.data, tipo:"receita", valor:Number(a.valor)||0, cat:"Venda consignada",
-        desc:"Acerto — "+(loja?loja.nome:"loja"), auto:true,
-        vendidas:(a.linhas||[]).reduce(function(x,l){ return x+(Number(l.vendidas)||0); },0)});
-    });
-  });
-  var k = kitCfg();
-  if(k.usarNoPreco && kitTotal() > 0){
-    db.moves.forEach(function(m){
-      if(m.tipo!=="atendimento") return;
-      if(monthOf(m.data)!==mes) return;
-      var v = (k.brindeQtd*k.brindeCusto) + (k.papelQtd*k.papelCusto) + k.plastico + k.embalagem;
-      if(v <= 0) return;
-      out.push({data:m.data, tipo:"despesa", valor:v, cat:"Kit de entrega",
-        desc:"Kit — "+((clientById(m.clienteId)||{}).nome||"pedido"), auto:true});
-    });
-  }
-  db.fin.forEach(function(f){
-    if(monthOf(f.data) !== mes) return;
-    out.push({data:f.data, tipo:f.tipo, valor:Number(f.valor)||0,
-      cat:f.categoria || "Outros", desc:f.obs || "", auto:false, id:f.id, criadoPor:f.criadoPor});
-  });
-  out.sort(function(a,b){ return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; });
-  return out;
 }
